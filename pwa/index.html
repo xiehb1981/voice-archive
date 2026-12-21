@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f2937">
+<title>通话档案</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+  :root{--bg:#f5f6f8;--card:#fff;--tx:#111827;--sub:#6b7280;--line:#e5e7eb;--pri:#2563eb;--tag:#eef2ff}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font:15px/1.55 -apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif;background:var(--bg);color:var(--tx);padding-bottom:80px}
+  header{position:sticky;top:0;z-index:10;background:rgba(245,246,248,.95);backdrop-filter:blur(8px);padding:12px 14px 8px}
+  h1{font-size:17px;margin:0 0 8px;font-weight:650;letter-spacing:.3px}
+  h1 small{font-weight:400;color:var(--sub);font-size:12px;margin-left:6px}
+  input[type=search]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px;outline:none;background:#fff}
+  input[type=search]:focus{border-color:var(--pri)}
+  nav{display:flex;gap:6px;margin-top:10px}
+  nav button{flex:1;padding:8px 0;border-radius:8px;background:#fff;color:var(--sub);font-size:14px;border:1px solid var(--line)}
+  nav button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+  main{padding:0 14px}
+  .day{font-size:12px;color:var(--sub);margin:16px 0 6px;font-weight:600;letter-spacing:.5px}
+  .item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+  .item:active{background:#fafafa}
+  .item .ico{width:34px;height:34px;border-radius:9px;background:var(--tag);display:flex;align-items:center;justify-content:center;font-size:15px;flex:0 0 34px;color:var(--pri)}
+  .item .mid{flex:1;min-width:0}
+  .item .who{font-weight:600;font-size:15px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .item .meta{font-size:12px;color:var(--sub);margin-top:2px}
+  .item .snippet{font-size:13px;color:#374151;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .pill{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--tag);color:var(--pri);font-weight:500}
+  .empty{text-align:center;color:var(--sub);padding:60px 20px}
+  .person{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+  .person .n{font-weight:600}
+  .person .c{font-size:12px;color:var(--sub)}
+  .back{background:none;border:0;color:var(--pri);font-size:15px;padding:10px 0;cursor:pointer}
+  .seg{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;display:flex;gap:10px}
+  .seg .t{font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums;flex:0 0 52px;padding-top:2px}
+  .seg .x{font-size:14px;line-height:1.6}
+  .seg.on{border-color:var(--pri);background:#f5f8ff}
+  .full{white-space:pre-wrap;font-size:14px;line-height:1.7;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+  audio{display:none}
+  .sum{color:#1e293b}
+  .sumbox{background:#f0f9ff;border:1px solid #e0f2fe;border-radius:10px;padding:10px 12px;margin:4px 0 8px;font-size:14px;line-height:1.6}
+  .sumk{display:inline-block;background:#0ea5e9;color:#fff;font-size:11px;padding:1px 6px;border-radius:4px;margin-right:8px;vertical-align:1px}
+  .l1box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:4px 0 8px}
+  .l1row{display:flex;gap:10px;padding:6px 0;font-size:15px;align-items:flex-start}
+  .l1k{flex:0 0 52px;color:var(--sub);font-size:14px;padding-top:5px}
+  .todoline{display:flex;align-items:flex-start;gap:6px;border-bottom:1px dashed #eee;padding:2px 0}
+  .todo{flex:1;line-height:1.6;padding:4px 0;outline:none;font-size:15px;min-height:24px}
+  .tdel{flex:0 0 28px;text-align:center;color:#cbd5e1;font-size:18px;line-height:1.9;cursor:pointer}
+  .tdel:active{color:#ef4444}
+  .kwtext{cursor:pointer}
+  .chip .edit{color:#93c5fd;margin-left:6px;font-size:14px;padding:0 2px}
+  .todo:last-child{border-bottom:0}
+  .todo:focus{background:#fffbeb}
+  .chip{display:inline-flex;align-items:center;background:#f1f5f9;border-radius:8px;padding:5px 10px;margin:0 6px 6px 0;font-size:14px;color:#334155;cursor:pointer}
+  .chip.kw{background:#eff6ff;color:#1d4ed8;border:1px solid #dbeafe}
+  .chip.cust{background:#fef2f2;color:#b91c1c;border:1px solid #fee2e2}
+  .chip .del{color:#94a3b8;margin-left:6px;font-size:16px;line-height:1;padding:0 2px}
+  .addbtn{display:inline-block;border:1px dashed #cbd5e1;border-radius:8px;padding:5px 12px;font-size:14px;color:#64748b;cursor:pointer}
+  .tbar{display:flex;gap:8px;align-items:center;margin:10px 0 6px}
+  .tbar select{flex:1;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:14px}
+  .tcount{font-size:12px;color:var(--sub)}
+  .tbar2{display:flex;gap:10px;align-items:center;margin:6px 0 10px;font-size:13px}
+  .tall{color:var(--pri);cursor:pointer}
+  .tact{padding:6px 12px;border-radius:8px;font-size:13px;color:#fff;cursor:pointer}
+  .tact.done{background:#059669;margin-left:auto}
+  .tact.del{background:#dc2626}
+  .trow{display:flex;gap:10px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:6px;cursor:pointer}
+  .trow.sel{border-color:var(--pri);background:#f5f8ff}
+  .tbox{flex:0 0 20px;height:20px;border:1.5px solid #cbd5e1;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;margin-top:1px}
+  .tbox.on{background:var(--pri);border-color:var(--pri)}
+  .tmid{flex:1;min-width:0}
+  .ttext{font-size:15px;line-height:1.5}
+  .tmeta{font-size:11px;color:var(--sub);margin-top:4px}
+  .tlink{color:var(--pri);margin-left:8px}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#111827;color:#fff;padding:9px 16px;border-radius:20px;font-size:13px;opacity:0;transition:opacity .25s;z-index:50;pointer-events:none;max-width:80%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hint{font-size:11px;color:#9ca3af;margin:6px 0}
+  .playico{flex:0 0 32px;height:32px;border-radius:50%;background:#eff6ff;color:#2563eb;display:flex;align-items:center;justify-content:center;font-size:13px;align-self:center}
+  .seg .x[contenteditable]:focus{background:#fffbeb;outline:none;border-radius:6px}
+  .nameedit{cursor:pointer;border-bottom:1px dashed #cbd5e1}
+  .spk{display:inline-block;font-size:10px;padding:0 5px;border-radius:4px;margin-right:6px;vertical-align:1px;font-weight:600}
+  .spk.me{background:#dcfce7;color:#15803d}
+  .spk.ot{background:#fee2e2;color:#b91c1c}
+  .spk.un{background:#f1f5f9;color:#94a3b8}
+  .spk.mx{background:#fef3c7;color:#92400e}
+</style>
+</head>
+<body>
+<header>
+  <h1>通话档案 <small id="hstat"></small></h1>
+  <input id="q" type="search" placeholder="搜索内容、联系人、关键词…" autocomplete="off">
+  <nav>
+    <button class="on" data-tab="time">时间线</button>
+    <button data-tab="people">人物</button>
+    <button data-tab="todos">待办</button>
+  </nav>
+</header>
+<main id="main"><div class="empty">加载中…</div></main>
+
+<audio id="audio" preload="none"></audio>
+
+<script>
+let DATA=null, TAB='time', CUR=null, KW=null, TD=null, TDF={status:'pending',who:''}, SEL=new Set();
+const $=s=>document.querySelector(s);
+const audioRel=f=>{const m=(f||'').match(/(?:Call|VoIP Recorder)\/([^/]+)$/);return m?(f.includes('/VoIP Recorder/')?'VoIP%20Recorder':'Call')+'/'+encodeURIComponent(m[1]):encodeURIComponent((f||'').split('/').pop());};
+const fmtDur=s=>s>=3600?`${(s/3600).toFixed(1)}h`:s>=60?`${Math.round(s/60)}m`:`${Math.round(s)}s`;
+const fmtSec=s=>`${String(Math.floor(s/60)).padStart(2,'0')}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const badges=l1=>{
+  if(!l1) return '';
+  let b='';
+  if(l1.todos&&l1.todos.length) b+=` <span class="pill" style="background:#ecfdf5;color:#047857">待办 ${l1.todos.length}</span>`;
+  if(l1.amounts&&l1.amounts.length) b+=` <span class="pill" style="background:#fff7ed;color:#c2410c">数字</span>`;
+  return b;
+};
+
+async function boot(){
+  try{ DATA=await (await fetch('/api/data',{cache:'no-store'})).json(); }
+  catch(e){ $('#main').innerHTML='<div class="empty">数据加载失败，服务可能未启动</div>'; return; }
+  $('#hstat').textContent=`${DATA.count} 条 · ${fmtDur(DATA.total_sec)} · ${DATA.people.length} 人`;
+  render();
+}
+function render(){
+  if(KW) return renderKeyword(KW);
+  if(CUR) return renderDetail(CUR);
+  const q=$('#q').value.trim().toLowerCase();
+  let list=DATA.calls.slice().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+  if(q) list=list.filter(c=>(c.who+c.text+c.date).toLowerCase().includes(q));
+  if(TAB==='people') return renderPeople(q);
+  if(TAB==='todos') return renderTodos();
+  if(!list.length){ $('#main').innerHTML='<div class="empty">没有匹配的通话</div>'; return; }
+  let html='', lastDay='';
+  for(const c of list){
+    if(c.date!==lastDay){ html+=`<div class="day">${c.date}</div>`; lastDay=c.date; }
+    const noName=/^\d+$/.test(c.who);
+    html+=`<div class="item" onclick="openCall('${esc(c.file)}')">
+      <div class="ico">${c.kind==='voip'?'微':'电'}</div>
+      <div class="mid">
+        <div class="who">${noName?'<span style="color:#9ca3af">'+esc(c.who)+'</span>':esc(c.who)}
+          ${c.kind==='voip'?'<span class="pill">微信</span>':''}
+          ${noName?'<span class="pill" style="background:#fef3c7;color:#92400e">未存号码</span>':''}</div>
+        <div class="meta">${c.time} · ${fmtDur(c.dur)} · ${(c.text||'').length} 字${badges(c.l1)}</div>
+        <div class="snippet">${c.summary?`<span class="sum">${esc(c.summary)}</span>`:esc((c.text||'').slice(0,120))||'（无语音内容）'}</div>
+      </div>
+      <div class="playico" onclick="event.stopPropagation();quickPlay('${esc(c.file)}')">▶</div></div>`;
+  }
+  $('#main').innerHTML=html;
+}
+function renderPeople(q){
+  let ps=DATA.people.slice();
+  if(q) ps=ps.filter(p=>(p.who||'').toLowerCase().includes(q));
+  $('#main').innerHTML=ps.map(p=>{
+    const noName=/^\d+$/.test(p.who);
+    return `<div class="person" onclick="filterPerson('${esc(p.who)}')">
+      <div><div class="n">${noName?'<span style="color:#9ca3af">'+esc(p.who||'微信')+'</span>':esc(p.who||'微信')} ${p.kind==='voip'?'<span class="pill">微信</span>':''}</div>
+      <div class="c">${p.count} 次 · ${p.minutes} 分钟 · 最近 ${p.last.slice(5,16)}</div></div>
+      <div style="color:#9ca3af">›</div></div>`;
+  }).join('')||'<div class="empty">无</div>';
+}
+async function openPerson(name){
+  const r=await (await fetch('/api/person?name='+encodeURIComponent(name))).json();
+  const nm=name||'（微信）';
+  let html=`<button class="back" onclick="CUR=null;KW=null;render()">‹ 返回</button>
+    <div style="margin:2px 0 12px">
+      <div style="font-size:20px;font-weight:650">${esc(nm)}</div>
+      <div style="font-size:12px;color:var(--sub);margin-top:4px">${r.count} 通 · 共 ${fmtDur(r.total_sec)} · 我说话 ${fmtDur(r.me_sec)} · ${r.first}~${r.last}</div>
+    </div>`;
+  if(r.todo_count){
+    html+=`<div class="l1box"><div class="l1row"><span class="l1k">待办</span><div style="flex:1">`;
+    html+=r.todos.slice(0,10).map(t=>`<div class="todo" style="border-bottom:1px dashed #eee;padding:4px 0">• ${esc(t.text)}<span style="color:#9ca3af;font-size:11px;margin-left:6px">${t.date.slice(5)}</span></div>`).join('');
+    if(r.todo_count>10) html+=`<div style="color:#9ca3af;font-size:12px;margin-top:4px">…共 ${r.todo_count} 条待办</div>`;
+    html+=`</div></div></div>`;
+  }
+  if(r.keywords.length){
+    html+=`<div class="l1box"><div class="l1row"><span class="l1k">常聊</span><div>`;
+    html+=r.keywords.slice(0,12).map(([k,n])=>`<span class="chip kw" onclick="openKeyword('${esc(k)}')">${esc(k)} <span style="color:#93c5fd">${n}</span></span>`).join('');
+    html+=`</div></div></div>`;
+  }
+  html+=`<div style="font-size:12px;color:var(--sub);margin:14px 0 6px">通话记录</div>`;
+  html+=r.calls.map(c=>`<div class="item" onclick="openCall('${esc(c.file)}')">
+    <div class="ico">${c.kind==='voip'?'微':'电'}</div>
+    <div class="mid"><div class="meta">${c.date} ${c.time} · ${fmtDur(c.dur)}</div>
+    <div class="snippet">${esc(c.text.slice(0,90))}</div></div>
+    <div class="playico" onclick="event.stopPropagation();quickPlay('${esc(c.file)}')">▶</div></div>`).join('');
+  $('#main').innerHTML=html; window.scrollTo(0,0);
+}
+function filterPerson(w){ openPerson(w); return; $('#q').value=w; TAB='time'; CUR=null; KW=null; document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab==='time')); render(); }
+async function openCall(file){
+  try{ CUR=await (await fetch('/api/transcript?file='+encodeURIComponent(file))).json(); }
+  catch(e){ return; }
+  KW=null; renderDetail(CUR);
+}
+function renderDetail(c){
+  const segs=c.segments||[];
+  const noName=/^\d+$/.test(c.meta.who);
+  let html=`<button class="back" onclick="CUR=null;render()">‹ 返回</button>
+    <div style="margin:2px 0 10px"><div style="font-size:18px;font-weight:650"><span class="nameedit" onclick="editName()">${noName?'<span style="color:#9ca3af">'+esc(c.meta.who)+'</span>':esc(c.meta.who)} ✎</span> ${c.meta.kind==='voip'?'<span class="pill">微信</span>':''}</div>
+    <div style="font-size:12px;color:var(--sub)">${c.meta.date} ${c.meta.time} · ${fmtDur(c.dur)} · ${(c.text||'').length} 字</div></div>`;
+  if(c.summary){
+    html+=`<div class="sumbox"><span class="sumk">摘要</span>${esc(c.summary)}</div>`;
+  }
+  if(c.l1){
+    html+=`<div class="l1box">`;
+    html+=`<div class="l1row"><span class="l1k">待办</span><div style="flex:1">`;
+    const tl = (c.llm_todos && c.llm_todos.length) ? c.llm_todos.map(t=>t.text||t) : ((c.l1&&c.l1.todos)||[]).map(t=>t.text);
+    html+= tl.map((t,i)=>`<div class="todoline"><span class="todo" contenteditable="true" data-i="${i}" onblur="saveTodo(${i},this.innerText)">${esc(t)}</span><span class="tdel" onclick="delTodo(${i})">×</span></div>`).join('')||'<span style="color:#9ca3af;font-size:14px">无</span>';
+    html+=`<div class="addbtn" onclick="addTodo()" style="margin-top:4px">+ 添加待办</div></div></div>`;
+    if(c.customers&&c.customers.length) html+=`<div class="l1row"><span class="l1k">客户</span><div>${c.customers.map(k=>`<span class="chip cust" onclick="openCustomer('${esc(k)}')">${esc(k)}</span>`).join('')}</div></div>`;
+    if(c.l1.dates&&c.l1.dates.length) html+=`<div class="l1row"><span class="l1k">时间</span><div>${c.l1.dates.map(a=>`<span class="chip">${esc(a)}</span>`).join('')}</div></div>`;
+    html+=`</div>`;
+  }
+  if(!segs.length) html+=`<div class="full">（未识别到语音内容）</div>`;
+  else html+=segs.map((s,i)=>{
+    const spk=s.speaker;
+    const who=c.meta.who||'对方';
+    const tag = spk==='me'?'<span class="spk me">我</span>'
+      :spk==='other'?`<span class="spk ot">${esc(who)}</span>`
+      :spk==='mixed'?'<span class="spk mx">混合</span>':'';
+    return `<div class="seg">
+      <div class="t" onclick="playSeg('${esc(c.file)}',${s.start})">${fmtSec(s.start)}</div>
+      <div class="x">${tag}<span class="etext" contenteditable="true" data-i="${i}" onfocus="segFocus(this)" onblur="segBlur(${i},this.innerText)">${esc(s.text)}</span></div></div>`;
+  }).join('');
+  $('#main').innerHTML=html;
+  window.scrollTo(0,0);
+  showPlayer(c);
+}
+async function renderKeyword(k){
+  const r=await (await fetch('/api/keyword?k='+encodeURIComponent(k))).json();
+  let html=`<button class="back" onclick="KW=null;render()">‹ 返回</button>
+    <div style="margin:4px 0 12px"><div style="font-size:18px;font-weight:650">#${esc(k)}</div>
+    <div style="font-size:12px;color:var(--sub)">${r.count} 条相关通话</div></div>`;
+  html+=r.items.map(c=>{
+    const noName=/^\d+$/.test(c.who);
+    return `<div class="item" onclick="openCall('${esc(c.file)}')">
+      <div class="ico">${c.kind==='voip'?'微':'电'}</div>
+      <div class="mid"><div class="who">${noName?'<span style="color:#9ca3af">'+esc(c.who)+'</span>':esc(c.who)}</div>
+      <div class="meta">${c.date} ${c.time} · ${fmtDur(c.dur)}</div>
+      <div class="snippet">${esc((c.text||'').slice(0,100))}</div></div></div>`;
+  }).join('')||'<div class="empty">没有相关通话</div>';
+  $('#main').innerHTML=html;
+  window.scrollTo(0,0);
+}
+async function renderTodos(){
+  try{
+  const qs=`status=${TDF.status||'pending'}&who=${encodeURIComponent(TDF.who||'')}`;
+  const resp=await fetch('/api/todos?'+qs,{cache:'no-store'});
+  if(!resp.ok) throw new Error('HTTP '+resp.status);
+  const r=await resp.json();
+  TD=r;
+  const all=r.items.length, sel=SEL.size;
+  let html=`<div class="tbar">
+    <select onchange="TDF.status=this.value;SEL.clear();render()">
+      <option value="pending" ${TDF.status==='pending'?'selected':''}>待办</option>
+      <option value="done" ${TDF.status==='done'?'selected':''}>已完成</option>
+      <option value="deleted" ${TDF.status==='deleted'?'selected':''}>已删除</option>
+      <option value="" ${TDF.status===''?'selected':''}>全部</option>
+    </select>
+    <select onchange="TDF.who=this.value;SEL.clear();render()">
+      <option value="">全部人物</option>
+      ${r.people.map(w=>`<option value="${esc(w)}" ${TDF.who===w?'selected':''}>${esc(w)}</option>`).join('')}
+    </select>
+    <span class="tcount">${all} 条</span>
+  </div>`;
+  if(all){
+    html+=`<div class="tbar2">
+      <span class="tall" onclick="toggleAll()">${SEL.size===all?'取消全选':'全选'}</span>
+      <span style="color:#9ca3af">已选 ${sel}</span>
+      <span class="tact done" onclick="batch('done')">完成 ${sel?sel:''}</span>
+      <span class="tact del" onclick="batch('deleted')">删除 ${sel?sel:''}</span>
+    </div>`;
+  }
+  html+=r.items.map(x=>`<div class="trow ${SEL.has(x.id)?'sel':''}" onclick="toggleSel('${x.id}')">
+      <div class="tbox ${SEL.has(x.id)?'on':''}">${SEL.has(x.id)?'✓':''}</div>
+      <div class="tmid">
+        <div class="ttext">${esc(x.text)||'<span style="color:#cbd5e1">（空）</span>'}</div>
+        <div class="tmeta">${esc(x.who)} · ${(x.date||'').slice(5)} ${(x.time||'').slice(0,5)}
+          <span class="tlink" onclick="event.stopPropagation();openCall('${esc(x.file)}')">看原文</span></div>
+      </div></div>`).join('')||'<div class="empty">没有待办</div>';
+  $('#main').innerHTML=html;
+  }catch(e){
+    $('#main').innerHTML='<div class="empty">待办加载失败：'+e.message+'<br><br>请下拉刷新或重开</div>';
+  }
+}
+function toggleSel(id){ SEL.has(id)?SEL.delete(id):SEL.add(id); renderTodos(); }
+function toggleAll(){
+  if(SEL.size===TD.items.length) SEL.clear();
+  else TD.items.forEach(x=>SEL.add(x.id));
+  renderTodos();
+}
+async function batch(action){
+  if(!SEL.size) return;
+  const ids=[...SEL];
+  await fetch('/api/todos/batch',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ids,action})});
+  SEL.clear(); renderTodos();
+}
+function openKeyword(k){ KW=k; renderKeyword(k); }
+async function openCustomer(k){
+  const r=await (await fetch('/api/customer?k='+encodeURIComponent(k))).json();
+  let html=`<button class="back" onclick="KW=null;render()">‹ 返回</button>
+    <div style="margin:4px 0 12px"><div style="font-size:18px;font-weight:650">${esc(k)}</div>
+    <div style="font-size:12px;color:var(--sub)">${r.count} 条提到该客户</div></div>`;
+  html+=r.items.map(c=>{
+    const noName=/^\d+$/.test(c.who);
+    return `<div class="item" onclick="openCall('${esc(c.file)}')">
+      <div class="ico">${c.kind==='voip'?'微':'电'}</div>
+      <div class="mid"><div class="who">${noName?'<span style="color:#9ca3af">'+esc(c.who)+'</span>':esc(c.who)}</div>
+      <div class="meta">${c.date} ${c.time} · ${fmtDur(c.dur)}</div>
+      <div class="snippet">${esc((c.text||'').slice(0,100))}</div></div></div>`;
+  }).join('')||'<div class="empty">无</div>';
+  $('#main').innerHTML=html; window.scrollTo(0,0);
+}
+async function saveOverride(field, val){
+  if(!CUR) return;
+  const body={file:CUR.file}; body[field]=val;
+  try{ await fetch('/api/override',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); }catch(e){}
+}
+function saveTodo(i,text){
+  if(!CUR||!CUR.l1||!CUR.l1.todos) return;
+  const t=(text||'').replace(/^[•\s]+/,'').trim();
+  if(!t) return;
+  CUR.l1.todos[i].text=t; saveOverride('todos',CUR.l1.todos);
+}
+function addTodo(){
+  if(!CUR) return;
+  CUR.l1=CUR.l1||{}; CUR.l1.todos=CUR.l1.todos||[];
+  CUR.l1.todos.push({text:'',trigger:'manual'});
+  renderDetail(CUR); saveOverride('todos',CUR.l1.todos);
+}
+function delTodo(i){
+  if(!CUR||!CUR.l1||!CUR.l1.todos) return;
+  CUR.l1.todos.splice(i,1); renderDetail(CUR); saveOverride('todos',CUR.l1.todos);
+}
+function editKw(i){
+  if(!CUR||!CUR.l1||!CUR.l1.keywords) return;
+  const old=CUR.l1.keywords[i];
+  const k=(prompt('修改关键词', old)||'').trim();
+  if(!k||k===old) return;
+  CUR.l1.keywords[i]=k; renderDetail(CUR); saveOverride('keywords',CUR.l1.keywords);
+}
+function delKw(i){
+  if(!CUR||!CUR.l1||!CUR.l1.keywords) return;
+  CUR.l1.keywords.splice(i,1); renderDetail(CUR); saveOverride('keywords',CUR.l1.keywords);
+}
+function addKw(){
+  if(!CUR) return;
+  const k=(prompt('输入关键词（如客户名、项目名）')||'').trim();
+  if(!k) return;
+  CUR.l1=CUR.l1||{}; CUR.l1.keywords=CUR.l1.keywords||[];
+  if(!CUR.l1.keywords.includes(k)) CUR.l1.keywords.unshift(k);
+  renderDetail(CUR); saveOverride('keywords',CUR.l1.keywords);
+}
+let segOldText=null;
+function segFocus(el){ segOldText=el.innerText; }
+async function segBlur(i,text){
+  if(!CUR||segOldText===null) return;
+  const old=(segOldText||'').trim();
+  const now=(text||'').trim();
+  segOldText=null;
+  if(!now||old===now) return;
+  try{
+    const r=await (await fetch('/api/fix',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({file:CUR.file,index:i,text:now,who:CUR.meta.who})})).json();
+    if(r.rules&&r.rules.length){
+      toast('已学习：'+r.rules.map(x=>x[0]+'→'+x[1]).join('、'));
+    } else { toast('已修改'); }
+  }catch(e){ toast('保存失败'); }
+}
+async function editName(){
+  if(!CUR) return;
+  const cur=CUR.meta.who||'';
+  const n=(prompt('修改联系人姓名', cur)||'').trim();
+  if(!n||n===cur) return;
+  try{
+    const r=await (await fetch('/api/rename',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({file:CUR.file,name:n})})).json();
+    if(r.ok){
+      CUR.meta.who=n; CUR.meta.who_from='手动';
+      renderDetail(CUR); toast('已改为「'+n+'」');
+      DATA=await (await fetch('/api/data',{cache:'no-store'})).json();
+    }
+  }catch(e){ toast('保存失败'); }
+}
+function showPlayer(c){ /* 无播放栏，点击分段即播放 */ }
+function quickPlay(file){
+  const a=$('#audio');
+  const src='/audio/'+audioRel(file);
+  if(a.getAttribute('data-src')!==src){ a.setAttribute('data-src',src); a.src=src; }
+  a.currentTime=0; a.play().catch(()=>{});
+  toast('正在播放：'+file.split('/').pop().slice(0,20));
+}
+let toastTimer=null;
+function toast(msg){
+  let el=document.getElementById('toast');
+  if(!el){ el=document.createElement('div'); el.id='toast'; el.className='toast'; document.body.appendChild(el); }
+  el.textContent=msg; el.style.opacity='1';
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>{ el.style.opacity='0'; },1800);
+}
+function playSeg(file,start){
+  const a=$('#audio');
+  const src='/audio/'+audioRel(file);
+  if(a.getAttribute('data-src')!==src){ a.setAttribute('data-src',src); a.src=src; }
+  const go=()=>{ a.currentTime=start; a.play(); };
+  if(a.readyState>=1) go(); else { a.onloadedmetadata=go; a.load(); }
+  document.querySelectorAll('.seg').forEach(x=>x.classList.remove('on'));
+  event.currentTarget.classList.add('on');
+}
+$('#q').addEventListener('input',render);
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
+  TAB=b.dataset.tab; CUR=null; KW=null; SEL.clear(); document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b)); render();
+}));
+boot();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+</script>
+</body>
+</html>

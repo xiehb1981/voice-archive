@@ -1,0 +1,28 @@
+# 运行产物与个人数据
+out/
+logs/
+models/
+voice-archive-ensure.sh
+*.bak
+*.bak-*
+*.pid
+__pycache__/
+*.pyc
+.DS_Store
+
+# 密钥与本地配置
+.env
+.env.*
+*.key
+*.pem
+token*
+*.token
+
+# 录音与转写
+*.m4a
+*.wav
+*.mp3
+*.flac
+
+# 保留示例配置
+!.env.example
