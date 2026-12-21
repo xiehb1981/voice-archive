@@ -207,7 +207,7 @@ function renderDetail(c){
     html+=`<div class="l1row"><span class="l1k">待办</span><div style="flex:1">`;
     const tl = (c.llm_todos && c.llm_todos.length) ? c.llm_todos.map(t=>t.text||t) : ((c.l1&&c.l1.todos)||[]).map(t=>t.text);
     html+= tl.map((t,i)=>`<div class="todoline"><span class="todo" contenteditable="true" data-i="${i}" onblur="saveTodo(${i},this.innerText)">${esc(t)}</span><span class="tdel" onclick="delTodo(${i})">×</span></div>`).join('')||'<span style="color:#9ca3af;font-size:14px">无</span>';
-    html+=`<div class="addbtn" onclick="addTodo()" style="margin-top:4px">+ 添加待办</div></div></div>`;
+    html+=`<div style="display:flex;gap:10px;margin-top:4px;flex-wrap:wrap"><span class="addbtn" onclick="addTodo()">+ 添加待办</span><span class="addbtn" onclick="reextractTodos()">↻ 重新抽取</span></div></div></div>`;
     if(c.customers&&c.customers.length) html+=`<div class="l1row"><span class="l1k">客户</span><div>${c.customers.map(k=>`<span class="chip cust" onclick="openCustomer('${esc(k)}')">${esc(k)}</span>`).join('')}</div></div>`;
     if(c.l1.dates&&c.l1.dates.length) html+=`<div class="l1row"><span class="l1k">时间</span><div>${c.l1.dates.map(a=>`<span class="chip">${esc(a)}</span>`).join('')}</div></div>`;
     html+=`</div>`;
@@ -323,6 +323,19 @@ function saveTodo(i,text){
   const t=(text||'').replace(/^[•\s]+/,'').trim();
   if(!t) return;
   CUR.l1.todos[i].text=t; saveOverride('todos',CUR.l1.todos);
+}
+async function reextractTodos(){
+  if(!CUR) return;
+  toast('正在重新抽取待办…');
+  try{
+    const r=await (await fetch('/api/todos/reextract',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({file:CUR.file,mode:'auto'})})).json();
+    if(!r.ok){ toast('重新抽取失败：'+(r.error||'未知错误')); return; }
+    toast(`已重新抽取（${r.source==='llm'?'LLM':'规则'}）：${r.count} 条`);
+    CUR=await (await fetch('/api/transcript?file='+encodeURIComponent(CUR.file))).json();
+    renderDetail(CUR);
+    DATA=await (await fetch('/api/data',{cache:'no-store'})).json();
+  }catch(e){ toast('重新抽取失败'); }
 }
 function addTodo(){
   if(!CUR) return;

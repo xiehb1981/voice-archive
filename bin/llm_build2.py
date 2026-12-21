@@ -5,8 +5,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fix_engine import active_for
 from config import ROOT, OUT, LLM_BASE as BASE, LLM_MODEL as MODEL, load_llm_key
 KEY=load_llm_key()
-if not KEY:
-    print("缺少 LLM_KEY（设置环境变量或写入 .env）"); raise SystemExit(1)
 
 BASE_SYS="""你是通话记录校对助手。输入是一段电话转写（语音识别可能有同音字错误）。
 严格输出 JSON：
@@ -36,19 +34,34 @@ def build_sys(who):
     return BASE_SYS + f"\n\n【可用术语】\n{terms[:1200]}" + cs_line
 
 def call(text, who, retry=3):
+    key = load_llm_key() or KEY
+    if not key:
+        raise RuntimeError("缺少 LLM_KEY（设置环境变量或写入 .env）")
     sysmsg=build_sys(who)
     for i in range(retry):
         try:
             body=json.dumps({"model":MODEL,"messages":[{"role":"system","content":sysmsg},
                 {"role":"user","content":text}],"temperature":0.0,"max_tokens":700}).encode()
             req=urllib.request.Request(f"{BASE}/chat/completions",data=body,
-                headers={"Authorization":f"Bearer {KEY}","Content-Type":"application/json"})
+                headers={"Authorization":f"Bearer {key}","Content-Type":"application/json"})
             with urllib.request.urlopen(req,timeout=60) as r: return json.loads(r.read())
         except Exception:
             if i==retry-1: raise
             time.sleep(2)
 
+def extract(text, who):
+    """调用 LLM 抽取纠错/待办/摘要，返回 (结果字典, usage)。"""
+    d = call(text, who)
+    u = d.get("usage", {})
+    j = json.loads(d["choices"][0]["message"]["content"].strip().strip("`").replace("json\n", "", 1))
+    return {"fixes": j.get("fixes", []), "todos": j.get("todos", []),
+            "summary": j.get("summary", "")}, u
+
+
 def main():
+    if not load_llm_key():
+        print("缺少 LLM_KEY（设置环境变量或写入 .env）")
+        raise SystemExit(1)
     rows=[json.loads(l) for l in open(f"{OUT}/fixed.jsonl",encoding="utf-8")]
     OUTF=f"{OUT}/llm_v2.jsonl"
     done=set()
@@ -64,9 +77,8 @@ def main():
     for i,r in enumerate(todo,1):
         who=r["meta"]["who"]
         try:
-            d=call(r["text"], who); u=d.get("usage",{})
+            j, u = extract(r.get("text_fixed") or r.get("text", ""), who)
             tin+=u.get("prompt_tokens",0); tout+=u.get("completion_tokens",0)
-            j=json.loads(d["choices"][0]["message"]["content"].strip().strip("`").replace("json\n","",1))
             rec={"file":r["file"],"who":who,"date":r["meta"]["date"],
                  "fixes":j.get("fixes",[]),"todos":j.get("todos",[]),"summary":j.get("summary","")}
             with open(OUTF,"a",encoding="utf-8") as f: f.write(json.dumps(rec,ensure_ascii=False)+"\n")

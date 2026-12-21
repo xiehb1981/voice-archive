@@ -64,9 +64,22 @@ def main():
         status, person = get(base + "/api/person?name=" + urllib.parse.quote("李四"))
         assert status == 200 and person["count"] == 1, person
 
+        # 修改分段文本后重新抽取待办（规则模式）
+        status, fix = post(base + "/api/fix", {"file": f0, "index": 0,
+                          "text": "明天上午九点把五箱货发到仓库", "who": "张三"})
+        assert status == 200 and fix.get("ok"), fix
+        status, rx = post(base + "/api/todos/reextract", {"file": f0, "mode": "rule"})
+        assert status == 200 and rx.get("ok") and rx.get("source") == "rule", rx
+        assert rx.get("count", 0) >= 1, rx
+        assert any("五箱货" in t.get("text", "") for t in rx.get("todos", [])), rx
+        status, tr2 = get(base + "/api/transcript?file=" + urllib.parse.quote(f0))
+        assert any("五箱货" in t.get("text", "") for t in tr2.get("llm_todos", [])), tr2
+        status, todos2 = get(base + "/api/todos?status=")
+        assert any("五箱货" in x.get("text", "") for x in todos2["items"]), todos2
+
         status, page = urllib.request.urlopen(base + "/").status, None
         assert status == 200
-        print("SMOKE OK: count=3, todos=3, customer=2, transcript=2 segments")
+        print("SMOKE OK: count=3, todos=3, customer=2, transcript=2 segments, reextract=OK")
     finally:
         proc.terminate()
         try:

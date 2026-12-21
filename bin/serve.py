@@ -13,17 +13,24 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("VA_PORT", "8090"))
 
 LLM_DATA = {}
+_LLM_MTIME = None
 def load_llm():
-    global LLM_DATA
-    if LLM_DATA: return LLM_DATA
+    global LLM_DATA, _LLM_MTIME
     fp = f"{OUT}/llm_all.jsonl"
+    mtime = os.path.getmtime(fp) if os.path.exists(fp) else 0
+    if LLM_DATA and _LLM_MTIME == mtime:
+        return LLM_DATA
+    data = {}
     if os.path.exists(fp):
         for line in open(fp, encoding="utf-8"):
             try:
                 r = json.loads(line)
-                LLM_DATA[r["file"]] = r
+                data[r["file"]] = r
             except Exception:
                 pass
+    LLM_DATA.clear()
+    LLM_DATA.update(data)
+    _LLM_MTIME = mtime
     return LLM_DATA
 
 TODO_STATE = {}
@@ -305,6 +312,21 @@ class H(BaseHTTPRequestHandler):
                     x["status"] = state[x["id"]]
             json.dump(items, open(f"{OUT}/todos.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
             return self._send(200, json.dumps({"ok": True, "updated": len(ids)}))
+
+        if u.path == "/api/todos/reextract":
+            f = body.get("file"); mode = (body.get("mode") or "auto").lower()
+            if not f:
+                return self._send(400, '{"error":"missing file"}')
+            if mode not in ("auto", "rule", "llm"):
+                return self._send(400, '{"error":"bad mode"}')
+            try:
+                from todo_extract import reextract_one
+                res = reextract_one(f, mode=mode, rebuild=True)
+                LLM_DATA.clear()
+                return self._send(200, json.dumps(res, ensure_ascii=False))
+            except Exception as e:
+                return self._send(500, json.dumps({"ok": False, "error": str(e)},
+                                                 ensure_ascii=False))
 
         if u.path == "/api/override":
             f = body.get("file")

@@ -40,6 +40,7 @@
   3. LLM 精炼（可选）：同音纠错 + 摘要 + 待办（`LLM_KEY` 未配置时自动跳过）
 - **PWA 界面**：时间线 / 人物 / 待办三个页签，支持搜索、按人筛选、音频分段播放
 - **待办管理**：从转写抽取待办，可在网页上编辑/完成/删除，支持按人批量操作
+- **重新抽取待办**：已有转写或人工改错（含网页分段修改）后，可不重新转写、一键重新抽取待办；可指定全部/单个文件/联系人/日期，保留待办完成与删除状态
 - **轻量部署**：纯 Python + 标准库 HTTP 服务，无数据库；可跑在 Android 手机（Termux/容器）或任意 Linux 小主机
 
 ---
@@ -60,6 +61,7 @@ out/fixed.jsonl
    ├─ calibrate.py → build_anchor.py → speaker_label.py → out/labels.jsonl
    ├─ llm_build2.py（可选，需 LLM_KEY）      → out/llm_v2.jsonl
    ├─ speaker_customers.py（客户统计）        → out/speaker_customers.json
+   ├─ reextract_todos.py（按需重新抽取待办）
    └─ todos_build.py（待办汇总）              → out/todos.json
                          │
                          ▼
@@ -84,6 +86,8 @@ voice-archive/
 │   ├── speaker_label.py     全量声纹标注
 │   ├── speaker_customers.py 按说话人统计客户
 │   ├── llm_build.py / llm_build2.py / llm_todo.py   LLM 精炼
+│   ├── todo_extract.py      单条录音待办重抽取逻辑
+│   ├── reextract_todos.py   重新抽取待办（CLI）
 │   ├── todos_build.py       待办重建
 │   ├── rebuild_blocks.py    按说话人重建转写块
 │   ├── voice_learn.py       改名队列 → 声纹库
@@ -200,11 +204,38 @@ LLM_KEY=<你的密钥> python bin/llm_build2.py
 # 7) 待办汇总
 python bin/todos_build.py
 
+# 7.1) 只重新抽取待办（不重新转写；见下方「重新抽取待办」）
+python bin/reextract_todos.py --all --mode rule
+
 # 8) 启动网页服务
 python bin/serve.py 8090
 # 或后台重启
 bash bin/restart.sh
 ```
+
+### 4.1 重新抽取待办事项（不重新转写）
+
+当已有转写、或你在网页上改过识别文本/术语之后，可以只重新抽取待办，不必重新跑 ASR：
+
+```bash
+# 全部录音：有 LLM_KEY 时自动走 LLM，否则回退规则层
+python bin/reextract_todos.py --all
+
+# 只处理某个录音 / 某个联系人 / 某个日期之后
+python bin/reextract_todos.py --file "通话 张三_260101_100000.m4a"
+python bin/reextract_todos.py --who 张三 --since 2026-01-01
+
+# 指定抽取方式
+python bin/reextract_todos.py --all --mode rule    # 仅规则层，零成本
+python bin/reextract_todos.py --all --mode llm     # 强制 LLM（需要 LLM_KEY，有调用成本）
+python bin/reextract_todos.py --all --dry-run      # 只预览不写入
+```
+
+- 文本来源：优先使用网页修改后的分段文本（`out/overrides.json` 的 `seg_text`），其次 `text_fixed` / `text`
+- 写回位置：`out/fixed.jsonl` 的 `l1.todos`，以及已存在的 `out/llm_v2.jsonl` / `out/llm_all.jsonl` 记录（保留摘要与纠错）
+- 最后自动重建 `out/todos.json`；`out/todo_state.json` 中已有的完成/删除状态按待办 id 保留
+- 网页详情页「待办」区域也提供 **↻ 重新抽取** 按钮（调用同一逻辑）
+- HTTP API：`POST /api/todos/reextract`，请求体 `{"file": "<录音完整路径>", "mode": "auto|rule|llm"}`
 
 ### 5. 自动化
 
@@ -254,6 +285,9 @@ bash bin/restart.sh
 - 编辑待办、关键词、联系人名称
 
 ### 已知限制
+
+- 重新抽取的前提是 `out/fixed.jsonl` 存在；如果是全新仓库，请先运行 `bulk.py` / `rules.py` / `apply_fixes.py`
+- LLM 抽取待办仍有召回/精度限制（原项目实测约 50%），建议页面人工筛；`--mode rule` 为零成本回退
 
 - **跨信道声纹匹配不可靠**：同一人在电话网络与网络通话下的声纹差异可能大于不同人，因此本项目电话与网络通话分别使用独立声纹库
 - 多人（三方）通话无法自动分离说话人
